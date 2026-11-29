@@ -2,9 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/r/:slug", "destination": "/api/qr-scan?slug=:slug" },
+    { "source": "/s/:slug", "destination": "/api/qr-redirect?slug=:slug" },
     { "source": "/home", "destination": "/index.html" },
     { "source": "/faq", "destination": "/index.html" },
     { "source": "/studio", "destination": "/index.html" },
-    { "source": "/credits", "destination": "/index.html" }
+    { "source": "/credits", "destination": "/index.html" },
+    { "source": "/sign-in", "destination": "/index.html" },
+    { "source": "/profile", "destination": "/index.html" },
+    { "source": "/profile/qr/:slug", "destination": "/index.html" },
+    { "source": "/auth/callback", "destination": "/index.html" }
   ]
 }

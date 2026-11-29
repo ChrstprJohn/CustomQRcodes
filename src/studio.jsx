@@ -2,13 +2,13 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ArrowDownToLine, ArrowLeft, Bot, Check, ChevronDown, CircleAlert, Image as ImageIcon, RotateCcw, Upload, X } from 'lucide-react'
+import { defaults, demoArtwork, drawPreviewSurface, payload, renderQR, verifyQR } from './qr'
 import { isLinkType, linkExamples, primaryTypes } from './content-types'
 import { TypePicker } from './type-picker'
-import { defaults, demoArtwork, drawPreviewSurface, payload, renderQR, verifyQR } from './qr'
 import { useQrPreview } from './use-qr-preview'
 import { DisclosurePanel } from './disclosure-panel'
-import { ScrambleLabel } from './gallery'
-import { loadArtwork } from './samples'
+import { ScrambleLabel } from './scramble-label'
+import { createWebsiteQr, draftQrSlug, qrUrl, saveQrArtwork, saveQrPreview } from './dynamic-qr'
 
 const steps = ['Content', 'Image']
 const imageControls = [
@@ -66,7 +66,7 @@ function StyleChoices({ art, mode, onChange }) {
   </div>
 }
 
-export default function Studio({ initialArt, hidden }) {
+export default function Studio({ user }) {
   const root = useRef(null)
   const canvas = useRef(null)
   const previewStage = useRef(null)
@@ -76,12 +76,18 @@ export default function Studio({ initialArt, hidden }) {
   const exportDialog = useRef(null)
   const exportPreview = useRef(null)
   const uploadSequence = useRef(0)
+  const attemptedDraft = useRef(null)
+  const [draftId, setDraftId] = useState(() => crypto.randomUUID())
+  const [createdQr, setCreatedQr] = useState(null)
+  const [pendingArtwork, setPendingArtwork] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [openGroups, setOpenGroups] = useState([true, true])
   const [type, setType] = useState('Website')
   const [moreTypes, setMoreTypes] = useState(false)
   const [entries, setEntries] = useState({})
-  const [edited, setEdited] = useState(false)
   const [details, setDetails] = useState(contentDefaults)
+  const [edited, setEdited] = useState(false)
   const [mode, setMode] = useState('Photo')
   const [art, setArt] = useState(null)
   const [settings, setSettings] = useState(defaults)
@@ -96,19 +102,6 @@ export default function Studio({ initialArt, hidden }) {
   const [dragging, setDragging] = useState(false)
   const [mobileStudio, setMobileStudio] = useState(() => matchMedia('(max-width: 820px)').matches)
   const [previewClippedAtTop, setPreviewClippedAtTop] = useState(false)
-  useEffect(() => {
-    if (!initialArt) return
-    const sequence = uploadSequence.current
-    let current = true
-    loadArtwork(initialArt).then(image => {
-      if (current && uploadSequence.current === sequence) setArt(image)
-    }).catch(() => {
-      if (current && uploadSequence.current === sequence) {
-        setFileError('Could not load this artwork. Upload an image to continue.')
-      }
-    })
-    return () => { current = false }
-  }, [initialArt])
 
   const value = entries[type] ?? ''
   const additionalTypeSelected = !primaryTypes.includes(type)
@@ -120,13 +113,17 @@ export default function Studio({ initialArt, hidden }) {
       return { error: error.message }
     }
   }, [type, value, details])
-  const { result: processed, settled } = useQrPreview(canvas, content.data, mode === 'Classic' ? null : art?.image, mode, format, settings, Boolean(movingRange))
+  const isDynamic = type === 'Website'
+  const savedQr = isDynamic && createdQr?.owner_id === user.id && createdQr.destination_url === content.data ? createdQr : null
+  const needsCreation = isDynamic && !savedQr
+  const encoded = isDynamic && content.data ? qrUrl(savedQr?.slug ?? draftQrSlug(draftId), 'r') : content.data
+  const { result: processed, settled } = useQrPreview(canvas, encoded, mode === 'Classic' ? null : art?.image, mode, format, settings, Boolean(movingRange))
   const contentError = content.error || processed?.error
   const qrReady = !!processed?.geometry && !contentError
   const draftImage = !qrReady && mode !== 'Classic' ? art?.image : undefined
   const showStampSurface = !qrReady && format === 'Stamp'
-  const showDock = previewClippedAtTop && Boolean(draftImage || (content.data && !contentError))
-  const canDownload = settled && !!processed?.geometry
+  const showDock = previewClippedAtTop && Boolean(draftImage || (encoded && !contentError))
+  const canDownload = !needsCreation && settled && !!processed?.geometry
   const isCustomSize = resolution === 'custom'
   const pixels = isCustomSize ? Number(customSize) : resolution
   const minExportSize = Math.max(128, (processed?.geometry?.size ?? 0) + (format === 'Stamp' ? 10 : 8))
@@ -149,8 +146,8 @@ export default function Studio({ initialArt, hidden }) {
     : processed?.error ? 'QR preview unavailable'
     : !content.error ? 'Preparing QR…'
     : enteredContent ? 'Check content fields' : 'Add QR content'
-  const showScanWarning = !contentError && settled && !scanVerified
-  const showImagePrompt = !contentError && missingImage && !showScanWarning
+  const showScanWarning = !needsCreation && !contentError && settled && !scanVerified
+  const showImagePrompt = !!encoded && !contentError && missingImage && !showScanWarning
   const artDimensions = art && (art.image.naturalWidth || art.image.width) + '×' + (art.image.naturalHeight || art.image.height)
 
   const artPreview = useMemo(() => {
@@ -232,7 +229,7 @@ export default function Studio({ initialArt, hidden }) {
       if (id === uploadSequence.current) {
         const fileSize = file.size >= 1024 * 1024 ? (file.size / (1024 * 1024)).toFixed(1) + ' MB'
           : file.size >= 1024 ? (file.size / 1024).toFixed(1) + ' KB' : file.size + ' B'
-        setArt({ image: photo, name: file.name, fileFormat, fileSize })
+        setArt({ image: photo, file, name: file.name, fileFormat, fileSize })
         setSettings(defaults)
         if (mode === 'Classic') setMode('Photo')
       }
@@ -251,14 +248,64 @@ export default function Studio({ initialArt, hidden }) {
     exportDialog.current.showModal()
   }
 
+  async function attachArtwork(qr, source) {
+    setPendingArtwork({ qr, source })
+    try {
+      await saveQrArtwork(qr, source)
+      setPendingArtwork(null)
+    } catch {
+      setSaveError('QR created. The artwork couldn’t be saved to your account.')
+    }
+  }
+
+  async function saveDynamicPreview(qr) {
+    try {
+      const preview = document.createElement('canvas')
+      renderQR(preview, qrUrl(qr.slug, 'r'), mode === 'Classic' ? null : art?.image, mode, format, settings, 640)
+      await saveQrPreview(qr, preview)
+    } catch {
+      setSaveError(current => current || 'QR created. Its styled preview couldn’t be saved.')
+    }
+  }
+
+  async function createDynamic() {
+    if (!needsCreation || !content.data || saving) return
+    setSaving(true)
+    setSaveError('')
+    setPendingArtwork(null)
+    try {
+      attemptedDraft.current = draftId
+      const qr = await createWebsiteQr(draftId, content.data)
+      setCreatedQr(qr)
+      await Promise.all([saveDynamicPreview(qr), art && mode !== 'Classic' ? attachArtwork(qr, art) : undefined])
+    } catch (error) {
+      if (error.code === '23505') {
+        setDraftId(crypto.randomUUID())
+        setSaveError('This draft link was already in use. A new preview is ready. Try again.')
+      } else setSaveError('Couldn’t create the dynamic QR. Try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function retryArtwork() {
+    if (saving || !pendingArtwork || pendingArtwork.qr.id !== savedQr?.id) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      await attachArtwork(pendingArtwork.qr, pendingArtwork.source)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function download() {
     setExportMessage('')
     setExporting(true)
     try {
-      const data = payload(type, value, details)
       const output = document.createElement('canvas')
-      renderQR(output, data, art?.image, mode, format, settings, pixels)
-      const verified = await verifyQR(output, data, mode)
+      renderQR(output, encoded, art?.image, mode, format, settings, pixels)
+      const verified = await verifyQR(output, encoded, mode)
       const blob = await new Promise(resolve => output.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error()
       const address = URL.createObjectURL(blob)
@@ -279,10 +326,16 @@ export default function Studio({ initialArt, hidden }) {
     uploadSequence.current++
     clearTimeout(rangeTimer.current)
     setMovingRange('')
+    setDraftId(crypto.randomUUID())
+    attemptedDraft.current = null
+    setCreatedQr(null)
+    setPendingArtwork(null)
+    setSaveError('')
     setType('Website')
+    setMoreTypes(false)
     setEntries({})
-    setEdited(false)
     setDetails(contentDefaults)
+    setEdited(false)
     setMode('Photo')
     setArt(null)
     setSettings(defaults)
@@ -332,8 +385,10 @@ export default function Studio({ initialArt, hidden }) {
 
   function changeEntry(event) {
     const next = event.target.value
+    if (type === 'Website' && attemptedDraft.current === draftId) setDraftId(crypto.randomUUID())
     setEdited(true)
     setEntries(current => ({ ...current, [type]: next }))
+    if (type === 'Website') setSaveError('')
     setExportMessage('')
   }
 
@@ -346,18 +401,20 @@ export default function Studio({ initialArt, hidden }) {
 
   const exportActions = <div className="export-actions">
     <button className="reset-action" type="button" aria-label="Reset studio" title="Reset studio"
-      aria-hidden={!mobileStudio && !hasChanges} aria-haspopup="dialog" disabled={!hasChanges || exporting}
+      aria-hidden={!mobileStudio && !hasChanges} aria-haspopup="dialog" disabled={!hasChanges || exporting || saving}
       onClick={() => resetDialog.current.showModal()}><RotateCcw size={17} /></button>
-    <button className="download" disabled={!canDownload || exporting} aria-busy={exporting} aria-haspopup="dialog"
+    {needsCreation ? <button type="button" className="download" disabled={!content.data || saving} aria-busy={saving}
+      onClick={createDynamic}>{saving ? 'Creating QR…' : 'Create dynamic QR'}</button>
+      : <button className="download" disabled={!canDownload || exporting || saving} aria-busy={exporting} aria-haspopup="dialog"
       onClick={openExport}>
       {canDownload && !exporting && <ArrowDownToLine size={18} aria-hidden="true" />}{downloadLabel}
-    </button>
+    </button>}
   </div>
 
-  return <div ref={root} className="studio-page" hidden={hidden} data-qr-docked={showDock || undefined}>
+  return <div ref={root} className="studio-page" data-qr-docked={showDock || undefined}>
     <header className="top"><div className="shell nav">
-      <a href="#/" className="wordmark" aria-label="Back to gallery"><ArrowLeft size={13} /> <ScrambleLabel>Back to gallery</ScrambleLabel></a>
-      <nav aria-label="Studio navigation"><a href="#/faq?from=studio" aria-label="FAQ"><ScrambleLabel>FAQ</ScrambleLabel></a></nav>
+      <a href="/" className="wordmark" aria-label="Back to BrandQR"><ArrowLeft size={13} /> <ScrambleLabel>Back to BrandQR</ScrambleLabel></a>
+      <nav aria-label="Studio navigation"><a href="/#faq" aria-label="FAQ"><ScrambleLabel>FAQ</ScrambleLabel></a></nav>
     </div></header>
     <main className="shell" id="studio">
       <section className="intro">
@@ -377,15 +434,15 @@ export default function Studio({ initialArt, hidden }) {
               <h2 className="sr-only">Set the destination</h2>
               <div className="field-label">Content type</div>
               <PillChoices className="content-types" label="Content type" count={4} selected={moreTypes || additionalTypeSelected ? 3 : primaryTypes.indexOf(type)}>
-                {primaryTypes.map(option => <button type="button" key={option} aria-pressed={type === option} onClick={() => selectType(option)}>{option}</button>)}
+                {primaryTypes.map(option => <button type="button" key={option} aria-pressed={type === option} disabled={saving || exporting} onClick={() => selectType(option)}>{option}</button>)}
                 <button type="button" aria-haspopup="dialog" aria-expanded={moreTypes} aria-controls={moreTypes ? 'additional-content-types' : undefined}
-                  aria-label={additionalTypeSelected ? type + ' selected, more content types' : 'More'} data-selected={additionalTypeSelected} onClick={() => setMoreTypes(true)}>
+                  disabled={saving || exporting} aria-label={additionalTypeSelected ? type + ' selected, more content types' : 'More'} data-selected={additionalTypeSelected} onClick={() => setMoreTypes(true)}>
                   <span>{additionalTypeSelected ? type : 'More'}</span>
                 </button>
               </PillChoices>
               {isLinkType(type) && <>
                 <label className="field-label" htmlFor="destination">{destinationLabel}</label>
-                <div className="input-wrap"><input id="destination" type="text" inputMode="url" required placeholder={linkExamples[type] || 'https://example.com/…'} value={value} onChange={changeEntry} /></div>
+                <div className="input-wrap"><input id="destination" type="text" inputMode="url" required placeholder={linkExamples[type] || 'https://example.com/…'} value={value} readOnly={isDynamic && (saving || Boolean(savedQr))} onChange={changeEntry} /></div>
               </>}
               {type === 'Text' && <>
                 <label className="field-label" htmlFor="destination">Text to encode</label>
@@ -409,6 +466,12 @@ export default function Studio({ initialArt, hidden }) {
                 <label className="field-label" htmlFor={'message-' + type}>Message (optional)</label>
                 <textarea id={'message-' + type} rows="2" placeholder="Write a message" value={details[type + 'Message'] ?? ''} onChange={event => updateDetail(type + 'Message', event.target.value)} />
               </>}
+              {savedQr && !saving && <div className="studio-qr-links">
+                <p><a href={qrUrl(savedQr.slug, 's')} target="_blank" rel="noreferrer">{qrUrl(savedQr.slug, 's')}</a></p>
+                <p><a href={'/profile/qr/' + savedQr.slug}>Manage dynamic QR</a></p>
+              </div>}
+              {isDynamic && saveError && <p className="error" role="alert">{saveError}</p>}
+              {savedQr && pendingArtwork?.qr.id === savedQr.id && !saving && <button type="button" className="secondary-pill" onClick={retryArtwork}>Retry artwork</button>}
               {contentError && edited && <p className="error" role="status">{contentError}</p>}
               <div className="field-label">QR style</div>
               <StyleChoices art={art} mode={mode} onChange={next => { setMode(next); setExportMessage('') }} />
@@ -460,7 +523,7 @@ export default function Studio({ initialArt, hidden }) {
         <section className="preview" aria-label="QR code preview">
           <div className="preview-header">
             <h2>Live preview</h2>
-            <span className={scanVerified ? 'status good' : 'status'} data-neutral={!!contentError || !settled} role="status">{contentError ? 'Enter content' : !settled ? 'Checking…' : scanVerified ? <><Check size={13} /> Ready to scan</> : 'Check scan'}</span>
+            <span className={scanVerified ? 'status good' : 'status'} data-neutral={needsCreation || !!contentError || !settled} role="status">{content.error ? 'Enter content' : processed?.error ? 'Preview unavailable' : needsCreation ? 'Draft' : !settled ? 'Checking…' : scanVerified ? <><Check size={13} /> Ready to scan</> : 'Check scan'}</span>
           </div>
           <div className="preview-field">
             <div className="preview-stack">
@@ -468,7 +531,7 @@ export default function Studio({ initialArt, hidden }) {
               <div ref={previewStage} className="qr-stage" data-format={format} data-modules={area?.size}
                 data-placeholder={!qrReady && !draftImage || undefined}>
                 {showImagePrompt && <p className="preview-note"><ImageIcon size={14} />{mode === 'Logo' ? 'Open Image to upload a logo.' : 'Open Image to upload artwork.'}</p>}
-                <canvas ref={canvas} role="img" aria-label={draftImage ? 'Artwork preview' : 'Generated QR code'}
+                <canvas ref={canvas} role="img" aria-label={draftImage ? 'Artwork preview' : needsCreation ? 'Dynamic QR draft preview' : 'Generated QR code'}
                   aria-hidden={!qrReady && !draftImage} style={{ visibility: qrReady || draftImage || showStampSurface ? 'visible' : 'hidden' }} />
                 {contentError && !draftImage && <div className="empty"><Bot aria-hidden="true" size={34} strokeWidth={1.6} /><span>{emptyPrompt}</span></div>}
               </div>
