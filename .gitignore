@@ -3,3 +3,4 @@ dist/
 *.local
 .taste-skill/
 supabase/.temp/
+/src/gcash-payment-qr.png

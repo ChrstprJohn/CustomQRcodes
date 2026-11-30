@@ -1,11 +1,12 @@
 import React from 'react'
 import { faqQuestions } from '../../src/faq-questions'
 
-const columns = [faqQuestions.slice(0, 3), faqQuestions.slice(3, 6)]
+const midpoint = Math.ceil(faqQuestions.length / 2)
+const columns = [faqQuestions.slice(0, midpoint), faqQuestions.slice(midpoint)]
 
 export function Faq() {
-  return <section className="brand-faq" id="faq" aria-labelledby="faq-title">
-    <header className="brand-section-heading faq-heading">
+  return <section className="brand-faq" aria-labelledby="faq-title">
+    <header className="brand-section-heading faq-heading" id="faq">
       <h2 id="faq-title">Frequently asked questions</h2>
     </header>
     <div className="brand-faq-grid">

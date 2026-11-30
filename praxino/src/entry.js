@@ -1,13 +1,18 @@
+import { initializeTheme } from '../../src/theme-toggle'
+import { pricingPlans } from '../../src/pricing-plans.js'
+
 const path = location.pathname.replace(/\/+$/, '') || '/'
-const accountRoute = ['/sign-in', '/profile', '/auth/callback', '/credits'].includes(path) || /^\/profile\/qr\/[a-f0-9]{16}$/.test(path)
+const accountRoute = ['/sign-in', '/profile', '/profile/qr', '/profile/qr/new', '/auth/callback', '/credits'].includes(path) || /^\/profile\/qr\/[a-f0-9]{16}(\/analytics)?$/.test(path)
 const legacyFaq = path === '/faq' || /^#\/faq(?:\?|$)/.test(location.hash)
-const studioRoute = (path === '/studio' && location.hash !== '#/' && !legacyFaq) || (path === '/' && location.hash === '#/studio')
+const studioRoute = (path === '/studio' && location.hash !== '#/' && !legacyFaq) || (path === '/' && /^#\/studio(?:\?|$)/.test(location.hash))
 
 if (accountRoute || studioRoute) {
-  if (studioRoute && path === '/') history.replaceState(history.state, '', '/studio')
   void import('../../src/main.jsx')
 } else {
-  const section = legacyFaq ? '#faq' : ['#top', '#benefits', '#pricing', '#faq'].includes(location.hash) ? location.hash : ''
+  initializeTheme()
+  const sectionIds = ['top', 'benefits', 'pricing', 'faq', ...pricingPlans.map(plan => plan.id)]
+  const section = legacyFaq ? '#faq' : sectionIds.includes(location.hash.slice(1)) ? location.hash : ''
+  if (section && performance.getEntriesByType('navigation')[0]?.type === 'reload') history.scrollRestoration = 'manual'
   if (path !== '/' || section !== location.hash) {
     history.replaceState(history.state, '', '/' + location.search + section)
   }

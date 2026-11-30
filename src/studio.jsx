@@ -9,6 +9,7 @@ import { useQrPreview } from './use-qr-preview'
 import { DisclosurePanel } from './disclosure-panel'
 import { ScrambleLabel } from './scramble-label'
 import { createWebsiteQr, draftQrSlug, qrUrl, saveQrArtwork, saveQrPreview } from './dynamic-qr'
+import resetIllustration from './reset-qr-illustration.webp'
 
 const steps = ['Content', 'Image']
 const imageControls = [
@@ -66,7 +67,7 @@ function StyleChoices({ art, mode, onChange }) {
   </div>
 }
 
-export default function Studio({ user }) {
+export default function Studio({ user, embedded = false }) {
   const root = useRef(null)
   const canvas = useRef(null)
   const previewStage = useRef(null)
@@ -90,6 +91,7 @@ export default function Studio({ user }) {
   const [edited, setEdited] = useState(false)
   const [mode, setMode] = useState('Photo')
   const [art, setArt] = useState(null)
+  const [loadingImage, setLoadingImage] = useState(false)
   const [settings, setSettings] = useState(defaults)
   const [movingRange, setMovingRange] = useState('')
   const rangeTimer = useRef(null)
@@ -122,6 +124,7 @@ export default function Studio({ user }) {
   const qrReady = !!processed?.geometry && !contentError
   const draftImage = !qrReady && mode !== 'Classic' ? art?.image : undefined
   const showStampSurface = !qrReady && format === 'Stamp'
+  const dockActions = mobileStudio
   const showDock = previewClippedAtTop && Boolean(draftImage || (encoded && !contentError))
   const canDownload = !needsCreation && settled && !!processed?.geometry
   const isCustomSize = resolution === 'custom'
@@ -130,6 +133,7 @@ export default function Studio({ user }) {
   const validSize = Number.isInteger(pixels) && pixels >= minExportSize && pixels <= maxExportSize
   const scanVerified = canDownload && processed.readable
   const missingImage = !art && mode !== 'Classic'
+  const canCreate = needsCreation && !!content.data && !missingImage && !loadingImage && !saving
   const hasChanges = type !== 'Website' || mode !== 'Photo' || !!art || format !== 'Card' || resolution !== 2048 ||
     Object.values(entries).some(Boolean) || Object.entries(details).some(([key, value]) => value !== (contentDefaults[key] ?? ''))
   const contentPrompt = type === 'Website' ? 'Enter a website URL'
@@ -176,10 +180,11 @@ export default function Studio({ user }) {
   useEffect(() => {
     const mobile = matchMedia('(max-width: 820px)')
     const visibleThreshold = .85
+    const header = embedded ? root.current.closest('.account-page')?.querySelector('.top-bar') : null
     const observer = new IntersectionObserver(([entry]) => {
       setPreviewClippedAtTop(mobile.matches &&
-        entry.boundingClientRect.top < 0 && entry.intersectionRatio < visibleThreshold)
-    }, { threshold: visibleThreshold })
+        entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) && entry.intersectionRatio < visibleThreshold)
+    }, { threshold: visibleThreshold, rootMargin: `-${header?.offsetHeight ?? 0}px 0px 0px` })
     const update = () => {
       observer.disconnect()
       setMobileStudio(mobile.matches)
@@ -192,7 +197,7 @@ export default function Studio({ user }) {
       observer.disconnect()
       mobile.removeEventListener('change', update)
     }
-  }, [])
+  }, [embedded])
 
   useLayoutEffect(() => {
     if (draftImage || showStampSurface) drawPreviewSurface(canvas.current, draftImage, mode, format, settings)
@@ -218,9 +223,11 @@ export default function Studio({ user }) {
     setExportMessage('')
     const fileFormat = uploadFormats[file.type]
     if (!fileFormat || file.size > 20 * 1024 * 1024) {
+      setLoadingImage(false)
       setFileError('Choose a PNG, JPG, or WebP image up to 20 MB.')
       return
     }
+    setLoadingImage(true)
     const source = URL.createObjectURL(file)
     try {
       const photo = new window.Image()
@@ -230,6 +237,7 @@ export default function Studio({ user }) {
         const fileSize = file.size >= 1024 * 1024 ? (file.size / (1024 * 1024)).toFixed(1) + ' MB'
           : file.size >= 1024 ? (file.size / 1024).toFixed(1) + ' KB' : file.size + ' B'
         setArt({ image: photo, file, name: file.name, fileFormat, fileSize })
+        setOpenGroups(groups => groups[1] ? groups : [groups[0], true])
         setSettings(defaults)
         if (mode === 'Classic') setMode('Photo')
       }
@@ -237,6 +245,7 @@ export default function Studio({ user }) {
       if (id === uploadSequence.current) setFileError('This image could not be opened. Try another file.')
     } finally {
       URL.revokeObjectURL(source)
+      if (id === uploadSequence.current) setLoadingImage(false)
     }
   }
 
@@ -269,7 +278,7 @@ export default function Studio({ user }) {
   }
 
   async function createDynamic() {
-    if (!needsCreation || !content.data || saving) return
+    if (!canCreate) return
     setSaving(true)
     setSaveError('')
     setPendingArtwork(null)
@@ -324,6 +333,7 @@ export default function Studio({ user }) {
 
   function reset() {
     uploadSequence.current++
+    setLoadingImage(false)
     clearTimeout(rangeTimer.current)
     setMovingRange('')
     setDraftId(crypto.randomUUID())
@@ -401,9 +411,11 @@ export default function Studio({ user }) {
 
   const exportActions = <div className="export-actions">
     <button className="reset-action" type="button" aria-label="Reset studio" title="Reset studio"
-      aria-hidden={!mobileStudio && !hasChanges} aria-haspopup="dialog" disabled={!hasChanges || exporting || saving}
-      onClick={() => resetDialog.current.showModal()}><RotateCcw size={17} /></button>
-    {needsCreation ? <button type="button" className="download" disabled={!content.data || saving} aria-busy={saving}
+      aria-hidden={!embedded && !mobileStudio && !hasChanges} aria-haspopup="dialog" disabled={!hasChanges || exporting || saving}
+      onClick={() => resetDialog.current.showModal()}>
+      <RotateCcw size={17} aria-hidden="true" />{embedded && <span>Reset</span>}
+    </button>
+    {needsCreation ? <button type="button" className="download" disabled={!canCreate} aria-busy={saving || loadingImage}
       onClick={createDynamic}>{saving ? 'Creating QR…' : 'Create dynamic QR'}</button>
       : <button className="download" disabled={!canDownload || exporting || saving} aria-busy={exporting} aria-haspopup="dialog"
       onClick={openExport}>
@@ -411,16 +423,18 @@ export default function Studio({ user }) {
     </button>}
   </div>
 
-  return <div ref={root} className="studio-page" data-qr-docked={showDock || undefined}>
-    <header className="top"><div className="shell nav">
-      <a href="/" className="wordmark" aria-label="Back to BrandQR"><ArrowLeft size={13} /> <ScrambleLabel>Back to BrandQR</ScrambleLabel></a>
+  const StudioBody = embedded ? 'div' : 'main'
+
+  return <div ref={root} className={embedded ? 'studio-embedded' : 'studio-page'} data-qr-docked={showDock || undefined}>
+    {!embedded && <header className="top"><div className="shell nav">
+      <a href="/" className="back-link" aria-label="Back to BrandQR"><ArrowLeft size={18} aria-hidden="true" /> Back</a>
       <nav aria-label="Studio navigation"><a href="/#faq" aria-label="FAQ"><ScrambleLabel>FAQ</ScrambleLabel></a></nav>
-    </div></header>
-    <main className="shell" id="studio">
-      <section className="intro">
+    </div></header>}
+    <StudioBody className={embedded ? undefined : 'shell'} id="studio">
+      {!embedded && <section className="intro">
         <h1>QR art studio</h1>
         <p>Bring your artwork. Choose what it opens. See the code take shape.</p>
-      </section>
+      </section>}
       <section className="workspace" aria-label="QR code editor">
         <section className="editor" aria-label="Code settings">
           {(mode === 'Classic' ? steps.slice(0, 1) : steps).map((name, index) => {
@@ -497,6 +511,7 @@ export default function Studio({ user }) {
                     <span className="drop-file">
                       <span id="artwork-name" className="drop-name">{art.name}</span>
                       <span className="drop-metadata">{art.fileSize && art.fileSize + ' · '}{artDimensions}</span>
+                      {embedded && <span className="drop-replace-label">Replace image</span>}
                     </span>
                   </>
                     : <><span className="drop-icon"><Upload size={15} /></span><span>
@@ -505,7 +520,7 @@ export default function Studio({ user }) {
                       <small>{dragging || mobileStudio ? 'PNG, JPG, WebP' : 'or drag and drop · PNG, JPG, WebP'}</small>
                     </span></>}
                 </button>
-                {art && <button type="button" className="icon-button drop-remove" aria-label="Remove image" onClick={() => { uploadSequence.current++; setArt(null); setFileError(''); setExportMessage('') }}><X size={16} /></button>}
+                {art && <button type="button" className="icon-button drop-remove" aria-label="Remove image" onClick={() => { uploadSequence.current++; setLoadingImage(false); setArt(null); setFileError(''); setExportMessage('') }}><X size={16} /></button>}
               </div>
               {fileError && <p className="error" role="status">{fileError}</p>}
               {art && mode === 'Photo' && <div className="sliders">
@@ -538,13 +553,13 @@ export default function Studio({ user }) {
             </div>
           </div>
         </section>
-        <section className="export-deck" aria-label="Export QR code" hidden={mobileStudio && !exportMessage}>
-          {!mobileStudio && exportActions}
+        <section className="export-deck" aria-label="Export QR code" hidden={dockActions && !exportMessage}>
+          {!dockActions && exportActions}
           {exportMessage && <p className="export-message" role="status">{exportMessage}</p>}
         </section>
       </section>
-    </main>
-    {mobileStudio && exportActions}
+    </StudioBody>
+    {dockActions && exportActions}
     {showDock && <button className="qr-dock" data-format={format} type="button"
       aria-label={draftImage ? 'Show full-size artwork preview' : 'Show full-size ' + format + ' QR preview'}
       onClick={() => previewStage.current.scrollIntoView({
@@ -592,6 +607,7 @@ export default function Studio({ user }) {
         if (event.currentTarget.returnValue === 'reset') reset()
         event.currentTarget.returnValue = ''
       }}>
+      <img className="reset-illustration" src={resetIllustration} alt="" width="800" height="450" decoding="async" />
       <h2 id="reset-title">Reset this QR?</h2>
       <p id="reset-description">This clears the content, image, and adjustments in Studio.</p>
       <form method="dialog">

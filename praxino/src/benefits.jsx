@@ -78,8 +78,8 @@ export function Benefits() {
     return () => motion.revert()
   }, { scope: section })
 
-  return <section className="brand-benefits" id="benefits" aria-labelledby="benefits-title" ref={section}>
-    <header className="brand-section-heading">
+  return <section className="brand-benefits" aria-labelledby="benefits-title" ref={section}>
+    <header className="brand-section-heading" id="benefits">
       <h2 id="benefits-title">
         Create QR codes <span><span className="benefit-title-line">you can update</span>{' '}<span className="benefit-title-line">and track.</span></span>
       </h2>

@@ -261,7 +261,7 @@ export function Reel() {
       <h1>Custom QR codes</h1>
       <p>Make a QR code that fits your brand, change its link, and see how often it’s scanned.</p>
       <div className="reel-actions">
-        <a className="control reel-cta" href="/studio"><RollingLabel>Create QR code</RollingLabel></a>
+        <a className="control reel-cta" href="/profile/qr/new"><RollingLabel>Create QR code</RollingLabel></a>
         <a className="control reel-cta reel-cta-secondary" href="#benefits"><RollingLabel>Learn more</RollingLabel></a>
       </div>
     </div>

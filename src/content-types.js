@@ -1,4 +1,4 @@
-export const primaryTypes = ['Website', 'Contact', 'Instagram']
+export const primaryTypes = ['Website', 'TikTok', 'Instagram']
 
 export const additionalTypes = [
   ['Contact and messaging', ['WhatsApp', 'Phone number', 'SMS', 'Email', 'Telegram', 'Signal', 'Messenger', 'Viber', 'LINE', 'Contact']],

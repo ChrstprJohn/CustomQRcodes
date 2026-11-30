@@ -5,8 +5,8 @@
 }
 .credits-header, .credits-kicker { font: 500 12px/1.25 var(--mono); letter-spacing: .045em; text-transform: uppercase; }
 .credits { width: calc(100% - 48px); padding-block: 16px 50px; }
+body:has(.credits) { min-height: 100svh; background: var(--site-grain-layer), var(--app-bg); }
 .credits-header { display: flex; justify-content: space-between; align-items: center; }
-.back-link { display: inline-flex; align-items: center; gap: 6px; }
 .credits .credits-kicker { margin-top: 130px; color: var(--ink); }
 .credits h1 { margin: 20px 0 16px; font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: 1; letter-spacing: -.055em; font-weight: 500; }
 .credits p { max-width: 540px; color: var(--muted); font-size: 18px; line-height: 1.45; }

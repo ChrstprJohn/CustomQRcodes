@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowDownToLine } from 'lucide-react'
-import { getQrImageUrls, qrPreviewPath, qrUrl } from './dynamic-qr'
+import { forgetQrImageUrl, getQrImageUrls, qrDisplayPreviewPath, qrPreviewPath, qrUrl, saveQrDisplayPreview } from './dynamic-qr'
+import { frameQrPreview } from './qr-preview-framing'
 
 export function useQrImages(codes) {
   const [images, setImages] = useState(null)
@@ -35,39 +36,72 @@ async function recreatePreview(slug, artwork) {
   return canvas.toDataURL()
 }
 
-export function QrPreviewImage({ qr, images, detail = false }) {
+export function QrPreviewImage({ qr, images, detail = false, caption, onPreview, renderLayout }) {
   const [brokenUrl, setBrokenUrl] = useState(null)
+  const [brokenDisplayUrl, setBrokenDisplayUrl] = useState(null)
+  const [unreadableUrl, setUnreadableUrl] = useState(null)
   const [recreated, setRecreated] = useState(null)
+  const [loadedUrl, setLoadedUrl] = useState(null)
+  const [framedUrl, setFramedUrl] = useState(null)
+  const normalize = !detail || Boolean(caption || onPreview)
+  const displayPath = qrDisplayPreviewPath(qr)
+  const signedDisplay = normalize ? images?.get(displayPath) : undefined
+  const displayUrl = signedDisplay !== brokenDisplayUrl ? signedDisplay : undefined
   const signedUrl = images?.get(qrPreviewPath(qr))
   const saved = signedUrl !== brokenUrl ? signedUrl : undefined
   const artwork = images?.get(qr.artwork_path)
   const loading = images === null
   useEffect(() => {
-    if (loading || saved) return
+    if (loading || saved || (displayUrl && !detail)) return
     let active = true
     recreatePreview(qr.slug, artwork).then(url => {
       if (active) setRecreated(url)
-    }).catch(() => {})
+    }).catch(() => { if (active) setRecreated('') })
     return () => { active = false }
-  }, [loading, saved, artwork, qr.slug])
+  }, [loading, saved, displayUrl, detail, artwork, qr.slug])
 
   const size = detail ? 224 : 64
-  const src = saved || recreated
+  const original = saved || recreated
+  const src = displayUrl || framedUrl || original
+  const needsFraming = normalize && src === original && src !== unreadableUrl
+  const imageLoading = src ? loadedUrl !== src : recreated === null
   const filename = `brandqr-${qr.slug}.png`
-  let downloadUrl = src
+  let downloadUrl = original
   if (detail && saved) {
     const attachment = new URL(saved)
     attachment.searchParams.set('download', filename)
     downloadUrl = attachment.href
   }
 
-  return <>
-    <div className={'account-qr-preview' + (detail ? ' account-qr-preview-large' : '')}>
-      {src && <img src={src} width={size} height={size} alt={detail ? `QR code for ${qr.name}` : ''}
-        loading={detail ? 'eager' : 'lazy'} decoding="async" onError={saved ? () => setBrokenUrl(saved) : undefined} />}
-    </div>
-    {detail && downloadUrl && <a className="secondary-pill account-qr-download" href={downloadUrl} download={filename}>
+  const Surface = onPreview ? 'button' : 'span'
+  const preview = <Surface className={'account-qr-preview' + (detail ? ' account-qr-preview-large' : '')}
+    data-loading={imageLoading || undefined} type={onPreview ? 'button' : undefined} onClick={onPreview}
+    aria-label={onPreview ? 'Enlarge QR preview' : undefined} aria-haspopup={onPreview ? 'dialog' : undefined}>
+      {src && <img key={String(needsFraming)} src={src} width={size} height={size} alt={detail ? `QR code for ${qr.name}` : ''}
+        crossOrigin={needsFraming ? 'anonymous' : undefined} loading={detail ? 'eager' : 'lazy'} decoding="async"
+        onLoad={event => {
+          if (needsFraming) {
+            const framed = frameQrPreview(event.currentTarget)
+            if (framed) {
+              setFramedUrl(framed.toDataURL())
+              if (saved) void saveQrDisplayPreview(qr, framed).catch(() => {})
+              return
+            }
+          }
+          setLoadedUrl(src)
+        }} onError={() => {
+          if (src === displayUrl) {
+            forgetQrImageUrl(displayPath, src)
+            setBrokenDisplayUrl(src)
+          } else if (needsFraming && saved) setUnreadableUrl(src)
+          else if (src === saved) {
+            forgetQrImageUrl(qrPreviewPath(qr), saved)
+            setBrokenUrl(saved)
+          } else setRecreated('')
+        }} />}
+    </Surface>
+  const download = detail && downloadUrl ? <a className="secondary-pill account-qr-download" href={downloadUrl} download={filename}>
       <ArrowDownToLine size={16} aria-hidden="true" /> Download PNG
-    </a>}
-  </>
+    </a> : null
+  return renderLayout ? renderLayout({ preview, download }) : <>{preview}{caption}{download}</>
 }

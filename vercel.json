@@ -10,7 +10,9 @@
     { "source": "/credits", "destination": "/index.html" },
     { "source": "/sign-in", "destination": "/index.html" },
     { "source": "/profile", "destination": "/index.html" },
+    { "source": "/profile/qr", "destination": "/index.html" },
     { "source": "/profile/qr/:slug", "destination": "/index.html" },
+    { "source": "/profile/qr/:slug/analytics", "destination": "/index.html" },
     { "source": "/auth/callback", "destination": "/index.html" }
   ]
 }
