@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import { redirectQr } from './server/qr-redirect.js'
 
 export default defineConfig(({ mode }) => {
@@ -11,5 +12,8 @@ export default defineConfig(({ mode }) => {
         match[1] === 'r' ? env.QR_SCAN_SECRET : undefined)
     })
   }
-  return { plugins: [{ name: 'brandqr-redirects', configureServer: mount, configurePreviewServer: mount }] }
+  return {
+    plugins: [tailwindcss(), { name: 'brandqr-redirects', configureServer: mount, configurePreviewServer: mount }],
+    resolve: { dedupe: ['react', 'react-dom', 'gsap', '@gsap/react'] },
+  }
 })

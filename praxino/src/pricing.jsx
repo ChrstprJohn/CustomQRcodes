@@ -2,6 +2,7 @@ import React from 'react'
 import { pricingPlans } from '../../src/pricing-plans.js'
 import { ProCheckout } from '../../src/pro-checkout.jsx'
 import { RollingLabel } from './rolling-label'
+import duskBackdrop from './media/closing-dusk.avif'
 
 export function Pricing() {
   return <section className="brand-pricing" aria-labelledby="pricing-title">
@@ -28,7 +29,7 @@ export function Pricing() {
 
 export function ClosingCta() {
   return <section className="brand-cta" aria-labelledby="closing-title">
-    <img className="dusk-backdrop" src="/media/closing-dusk.avif" alt="" width="1696" height="954" loading="lazy" decoding="async" />
+    <img className="dusk-backdrop" src={duskBackdrop} alt="" width="1696" height="954" loading="lazy" decoding="async" />
     <div className="brand-section-heading">
       <h2 id="closing-title">Create your first QR code</h2>
       <p>Add a website link, choose a design, and download your QR code to print or share.</p>

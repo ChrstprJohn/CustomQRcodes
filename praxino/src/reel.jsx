@@ -5,6 +5,7 @@ import { CustomEase } from 'gsap/CustomEase'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { featuredArtwork, QrArtworkImage } from './qr-artwork'
 import { RollingLabel } from './rolling-label'
+import duskBackdrop from './media/closing-dusk.avif'
 
 gsap.registerPlugin(CustomEase, ScrollTrigger)
 
@@ -242,7 +243,7 @@ export function Reel() {
 
   return <section className="reel" ref={root} aria-label="Featured QR artwork" aria-roledescription="carousel">
     <div className="reel-backdrop" aria-hidden="true">
-      <img className="dusk-backdrop" src="/media/closing-dusk.avif" alt="" width="1696" height="954" decoding="async" />
+      <img className="dusk-backdrop" src={duskBackdrop} alt="" width="1696" height="954" decoding="async" />
     </div>
     <div className="reel-stage" ref={shelf}>
       {artwork.map((sample, index) => <button className="reel-card qr-frame" type="button" key={sample.sampleIndex}

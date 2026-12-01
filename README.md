@@ -17,6 +17,8 @@ Dynamic website QRs use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` 
 
 ## Browser checks
 
+After `pnpm build`, run `node tests/routes.mjs` to check landing and studio routes in Chrome. Set `BRANDQR_URL` to run the same checks against a deployment.
+
 With the app running on port 5173, run `pnpm test:browser` with Chrome installed. Set `BRANDQR_URL` for a different local address or `BRANDQR_CHROME` for a custom Chrome executable. The checks cover gallery navigation, responsive editor controls, image upload, and decoding a downloaded PNG.
 
 The interface uses [General Sans](https://www.fontshare.com/fonts/general-sans) from Fontshare and [Departure Mono](https://departuremono.com/) by Helena Zhang under the SIL Open Font License. The Departure Mono license is included in `src/departure-mono-LICENSE.txt`.

@@ -207,7 +207,7 @@ a.control:hover, button.control:hover { background: var(--white); color: var(--i
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: var(--grain) 0 0 / 120px 120px, linear-gradient(#15263b24, #111824), url('/media/closing-dusk.avif') center / cover #203954;
+  background: var(--grain) 0 0 / 120px 120px, linear-gradient(#15263b24, #111824), url('./media/closing-dusk.avif') center / cover #203954;
   background-blend-mode: luminosity, normal, luminosity;
 }
 .benefit-preview { display: grid; gap: 10px; width: min(82%, 245px); padding: clamp(12px, 1.5vw, 18px); border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(150deg, #253e5b70, #101725bd 85%); backdrop-filter: blur(4px); color: var(--white); font-size: 13px; }

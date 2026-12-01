@@ -114,12 +114,6 @@ function App() {
     const titles = { '/credits': 'Artwork credits', '/auth/callback': 'Signing in' }
     document.title = 'BrandQR — ' + (qrSlug ? (analyticsView ? 'QR analytics' : 'Manage QR') : accountRoute ? accountTitle : titles[route] || 'QR art studio')
   }, [route, accountRoute, accountTitle, qrSlug, analyticsView])
-  useEffect(() => {
-    if (route === '/faq') location.replace('/#faq')
-    if (route === '/gallery' || route === '/') {
-      location.replace(location.pathname === '/' && !location.hash ? '/profile/qr/new' : '/')
-    }
-  }, [route, user])
   if (route === '/auth/callback') return <AuthCallback />
   if (qrSlug) return user !== null ? <WebsiteQrPage key={(user?.id ?? 'pending') + route} slug={qrSlug} analytics={Boolean(analyticsView)} waitingForSession={user === undefined} />
     : <AccountPage key={route} title="Sign in" user={user} />

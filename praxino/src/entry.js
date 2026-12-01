@@ -11,7 +11,10 @@ if (accountRoute || studioRoute) {
 } else {
   initializeTheme()
   const sectionIds = ['top', 'benefits', 'pricing', 'faq', ...pricingPlans.map(plan => plan.id)]
-  const section = legacyFaq ? '#faq' : sectionIds.includes(location.hash.slice(1)) ? location.hash : ''
+  const pathSection = path.slice(1)
+  const section = legacyFaq ? '#faq'
+    : sectionIds.includes(location.hash.slice(1)) ? location.hash
+    : sectionIds.includes(pathSection) ? '#' + pathSection : ''
   if (section && performance.getEntriesByType('navigation')[0]?.type === 'reload') history.scrollRestoration = 'manual'
   if (path !== '/' || section !== location.hash) {
     history.replaceState(history.state, '', '/' + location.search + section)

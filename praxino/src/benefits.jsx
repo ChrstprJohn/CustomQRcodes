@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ScanLine } from 'lucide-react'
 import { featuredArtwork, QrArtworkImage } from './qr-artwork'
+import classicQr from './media/classic-qr-example.png'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -15,7 +16,7 @@ const benefits = [
     title: 'Classic or custom QR codes',
     description: 'Choose a standard QR code or customize it with your logo.',
     preview: <div className="benefit-preview benefit-designs">
-      <div><img src="/media/classic-qr-example.png" alt="" width="256" height="256" loading="lazy" />Classic</div>
+      <div><img src={classicQr} alt="" width="256" height="256" loading="lazy" />Classic</div>
       <div><QrArtworkImage item={artwork} />Custom</div>
     </div>,
   },
@@ -24,7 +25,7 @@ const benefits = [
     description: 'Update the website link and keep using the same QR code.',
     preview: <div className="benefit-preview benefit-destination">
       <span className="benefit-destination-title">Same QRcode</span>
-      <img src="/media/classic-qr-example.png" alt="" width="256" height="256" loading="lazy" />
+      <img src={classicQr} alt="" width="256" height="256" loading="lazy" />
       <span className="benefit-link-change">
         <span className="benefit-link-field"><del>example.com/spring</del></span>
         <span className="benefit-link-field benefit-link-current">example.com/summer</span>
