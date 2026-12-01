@@ -71,8 +71,8 @@
 .top-account:empty { width: 44px; }
 .top-account a { padding: 6px 9px; }
 .top-account a:hover { color: var(--muted); }
-.top-account .top-sign-up { border: 1px solid #f3f3f169; border-radius: 10px; }
-.top-account .top-sign-up:hover { border-color: #f3f3f1b3; background: #f3f3f10d; color: var(--white); }
+.top-account .top-sign-up { border: 1px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: 10px; }
+.top-account .top-sign-up:hover { border-color: color-mix(in srgb, currentColor 70%, transparent); background: color-mix(in srgb, currentColor 6%, transparent); color: var(--white); }
 .top-mobile-login { display: none; }
 .top-profile { position: relative; }
 .top-profile summary { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; list-style: none; }

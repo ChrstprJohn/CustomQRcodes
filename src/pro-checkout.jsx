@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
+import { authConfigured, loadAuth } from './auth'
 import demoQr from './gcash-demo-qr.png'
 import gcashWordmark from './gcash-wordmark.png'
 import gcashReceiptExample from './gcash-receipt-example.png'
@@ -8,13 +9,33 @@ import './pro-checkout.css'
 
 const paymentQr = import.meta.env.DEV ? '/src/gcash-payment-qr.png' : demoQr
 
-export function ProCheckout({ plan, className, children }) {
+export function ProCheckout({ plan, className, signInHref = '/sign-in', children }) {
   const dialog = useRef(null)
   const heading = useRef(null)
   const id = useId()
   const [step, setStep] = useState(1)
   const [method, setMethod] = useState('')
   const [reference, setReference] = useState('')
+  const [checkingSession, setCheckingSession] = useState(false)
+
+  async function openCheckout() {
+    setCheckingSession(true)
+    try {
+      if (authConfigured) {
+        const auth = await loadAuth()
+        const { data, error } = await auth.getSession()
+        if (!error && data.session?.user) {
+          dialog.current?.showModal()
+          return
+        }
+      }
+    } catch {
+      // Send visitors to sign-in when their session cannot be confirmed.
+    } finally {
+      setCheckingSession(false)
+    }
+    location.assign(signInHref)
+  }
 
   useEffect(() => {
     if (dialog.current?.open) heading.current?.focus()
@@ -33,7 +54,7 @@ export function ProCheckout({ plan, className, children }) {
   }
 
   return <>
-    <button type="button" className={className} aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
+    <button type="button" className={className} aria-haspopup="dialog" disabled={checkingSession} onClick={openCheckout}>
       {children}
     </button>
     <dialog ref={dialog} className="pro-checkout" aria-labelledby={`${id}-title`} onClose={reset}>

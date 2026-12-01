@@ -16,7 +16,7 @@ export function Pricing() {
         {plan.signupHref
           ? <a className="control pricing-cta" href={plan.signupHref}><RollingLabel>Start free</RollingLabel></a>
           : plan.id === 'plan-pro'
-            ? <ProCheckout plan={plan} className="control pricing-cta"><RollingLabel>Preview checkout</RollingLabel></ProCheckout>
+            ? <ProCheckout plan={plan} className="control pricing-cta" signInHref="/sign-in?from=pricing"><RollingLabel>Preview checkout</RollingLabel></ProCheckout>
             : <p className="pricing-availability">Planned</p>}
         <ul role="list">
           {plan.features.map(feature => <li key={feature}>{feature}</li>)}

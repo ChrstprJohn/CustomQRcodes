@@ -11,8 +11,8 @@ gsap.registerPlugin(useGSAP)
 export const navLinks = [['Home', '#top'], ['Benefits', '#benefits'], ['Pricing', '#pricing'], ['FAQ', '#faq']]
 const isReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function NavigationLinks({ activeSection, onNavigate }) {
-  return navLinks.map(([label, href]) => <a key={href} href={href}
+function NavigationLinks({ activeSection, onNavigate, linkToHome }) {
+  return navLinks.map(([label, href]) => <a key={href} href={linkToHome ? '/' + href : href}
     aria-current={activeSection === href ? 'location' : undefined} onClick={onNavigate}>{label}</a>)
 }
 
@@ -109,7 +109,7 @@ function HeaderAccount({ accountPage }) {
   </div>
 }
 
-export function SiteHeader({ accountSection } = {}) {
+export function SiteHeader({ accountSection, linkToHome = false } = {}) {
   const accountPage = Boolean(accountSection)
   const [open, setOpen] = useState(false)
   const [overHero, setOverHero] = useState(() => window.scrollY <= 16)
@@ -201,7 +201,7 @@ export function SiteHeader({ accountSection } = {}) {
     }
   }, [accountPage])
 
-  return <header className="top-bar" data-over-hero={!accountPage && overHero} data-scroll-hidden={scrollingDown && !open} onKeyDown={event => {
+  return <header className="top-bar" data-over-hero={!accountPage && !linkToHome && overHero} data-scroll-hidden={scrollingDown && !open} onKeyDown={event => {
     if (!open || event.key !== 'Escape') return
     setOpen(false)
     button.current.focus()
@@ -209,8 +209,8 @@ export function SiteHeader({ accountSection } = {}) {
     <button className="menu-toggle control" type="button" ref={button} aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Menu'} onClick={() => setOpen(value => !value)}>
       <span className="menu-icon" aria-hidden="true"><span /><span /></span>
     </button>
-    <a href={accountPage ? '/' : '#top'} className="site-wordmark" onClick={() => setOpen(false)}>BrandQR</a>
-    {!accountPage && <nav className="desktop-nav" ref={desktopNav} aria-label="Primary"><NavigationLinks activeSection={activeSection} /></nav>}
+    <a href={accountPage || linkToHome ? '/' : '#top'} className="site-wordmark" onClick={() => setOpen(false)}>BrandQR</a>
+    {!accountPage && <nav className="desktop-nav" ref={desktopNav} aria-label="Primary"><NavigationLinks activeSection={linkToHome ? undefined : activeSection} linkToHome={linkToHome} /></nav>}
     <div className="top-tools">
       <ThemeToggle />
       <HeaderAccount accountPage={accountPage} />
@@ -220,7 +220,7 @@ export function SiteHeader({ accountSection } = {}) {
         <a href="/"><House size={18} aria-hidden="true" /> Home</a>
         <a href="/profile/qr" aria-current={accountSection === 'qr' ? 'location' : undefined}><QrCode size={18} aria-hidden="true" /> My QR codes</a>
         <a href="/profile" aria-current={accountSection === 'profile' ? 'page' : undefined}><UserRound size={18} aria-hidden="true" /> Account</a>
-      </> : <NavigationLinks activeSection={activeSection} onNavigate={() => setOpen(false)} />}
+      </> : <NavigationLinks activeSection={linkToHome ? undefined : activeSection} linkToHome={linkToHome} onNavigate={() => setOpen(false)} />}
     </nav>
   </header>
 }

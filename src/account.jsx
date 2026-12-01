@@ -8,6 +8,7 @@ import { QrPreviewImage, useQrImages } from './qr-preview-image'
 import { pricingPlans } from './pricing-plans.js'
 import { ProCheckout } from './pro-checkout.jsx'
 import { ProfileAvatar, SiteHeader } from './site-header'
+import googleIcon from './google-wordmark-icon.png'
 import './account.css'
 
 const ScanChart = lazy(() => import('./scan-chart.jsx'))
@@ -62,21 +63,23 @@ function AccountFrame({ title, children, section, qrDetail = false, qrEditor = f
   }, { scope: contentRef, dependencies: [loading], revertOnUpdate: true })
 
   const isProfile = section === 'profile'
+  const signingIn = !section && title === 'Sign in'
   const heading = action ? <div className="account-heading"><h1>{title}</h1>{action}</div> : <h1 className={qrEditor || isProfile ? 'sr-only' : undefined}>
     {loading ? <><span className="sr-only">{title}</span><span className="account-loading-line account-loading-title" aria-hidden="true" /></> : title}
   </h1>
   const content = <div ref={contentRef} className={qrEditor ? 'account-content account-content-editor' : section === 'qr' && !qrDetail ? 'account-content account-content-collection' : 'account-content'}>
+    {signingIn && <p className="account-sign-in-brand site-wordmark">BrandQR</p>}
     {!isProfile && !headingOutside && heading}
     {children}
   </div>
 
-  return <main className={section ? 'account-page account-page-with-nav' : 'account-page'}>
-    {section && <SiteHeader accountSection={section} />}
-    {!section && <header className="credits-header">
+  return <main className={section || signingIn ? 'account-page account-page-with-nav' : 'account-page'}>
+    {(section || signingIn) && <SiteHeader accountSection={section} linkToHome={signingIn} />}
+    {!section && !signingIn && <div className="account-standalone-back">
       <a className="back-link" href="/" aria-label="Back to BrandQR">
         <ArrowLeft size={18} aria-hidden="true" /> Back
       </a>
-    </header>}
+    </div>}
     {section ? <div className="account-layout">
       <aside className="account-sidebar">
         <nav className="account-nav" aria-label="Account">
@@ -98,6 +101,9 @@ function AccountFrame({ title, children, section, qrDetail = false, qrEditor = f
           {headingOutside && <div className="account-detail-heading">{heading}</div>}
           {content}
         </div> : content}
+    </div> : signingIn ? <div className="account-sign-in-layout">
+      <a className="back-link" href="/" aria-label="Back to BrandQR"><ArrowLeft size={18} aria-hidden="true" /> Back</a>
+      {content}
     </div> : content}
   </main>
 }
@@ -115,6 +121,7 @@ export function AccountPage({ title, user, authFailed, qrList = false, qrCreate 
       if (qrCreate || from === 'qr-create') sessionStorage.setItem('brandqr:auth-return', 'qr-create')
       else if (qrList || from === 'qr-list') sessionStorage.setItem('brandqr:auth-return', 'qr-list')
       else if (from === 'studio') sessionStorage.setItem('brandqr:auth-return', 'studio')
+      else if (from === 'pricing') sessionStorage.setItem('brandqr:auth-return', 'pricing')
       else sessionStorage.removeItem('brandqr:auth-return')
       const { error } = await auth.signInWithOAuth({
         provider: 'google',
@@ -176,12 +183,13 @@ export function AccountPage({ title, user, authFailed, qrList = false, qrCreate 
           </div>
         </section>
       </div>
-    : <>
-      <p>{authConfigured ? 'Use your Google account to sign in or create an account.' : 'Google sign-in is unavailable.'}</p>
-      {authConfigured && <button type="button" className="google-sign-in" aria-label="Sign in with Google" disabled={busy} onClick={signIn}>
-        <img src="/google-sign-in.png" width="180" height="40" alt="" />
-      </button>}
-    </>}
+    : <div className="account-sign-in">
+      {authConfigured && <p>Manage your QR codes and track scans.</p>}
+      {authConfigured ? <button type="button" className="google-sign-in" disabled={busy} onClick={signIn}>
+        <img src={googleIcon} width="22" height="22" alt="" />
+        <span>{busy ? 'Opening Google…' : 'Continue with Google'}</span>
+      </button> : <p>Google sign-in is unavailable.</p>}
+    </div>}
     {error && <p className="account-error" role="alert">{error}</p>}
   </AccountFrame>
 }
@@ -526,7 +534,7 @@ export function AuthCallback() {
     async function completeSignIn() {
       const code = new URLSearchParams(location.search).get('code')
       const from = sessionStorage.getItem('brandqr:auth-return')
-      const destinations = new Map([['studio', '/profile/qr/new'], ['qr-list', '/profile/qr'], ['qr-create', '/profile/qr/new']])
+      const destinations = new Map([['studio', '/profile/qr/new'], ['qr-list', '/profile/qr'], ['qr-create', '/profile/qr/new'], ['pricing', '/#pricing']])
       const destination = destinations.get(from) ?? '/profile'
       const retry = new URLSearchParams({ error: 'google' })
       if (destinations.has(from)) retry.set('from', from)

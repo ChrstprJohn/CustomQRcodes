@@ -495,8 +495,24 @@ button.account-plan { text-align: left; }
   .account-scan-counts > div { padding: 12px; }
   .account-scan-chart { height: 136px; margin-top: 8px; }
 }
-.google-sign-in { min-height: 44px; margin-top: 22px; }
-.google-sign-in { display: inline-grid; place-items: center; padding: 2px 0; border: 0; border-radius: 999px; background: transparent; }
+.account-page:has(.account-sign-in) {
+  grid-template-rows: minmax(min-content, 1fr);
+  padding-block: var(--account-top-space);
+  background: var(--app-bg);
+}
+.account-sign-in-layout { place-self: center; width: min(100%, 420px); }
+.account-sign-in-layout > .back-link { margin-bottom: 8px; }
+.account-sign-in-layout .account-content {
+  width: 100%;
+  padding: clamp(24px, 6vw, 44px);
+  background: var(--panel);
+  text-align: center;
+}
+.account-sign-in-brand { margin: 0 0 16px; color: var(--ink); }
+.account-content:has(.account-sign-in) h1 { font-size: clamp(32px, 4vw, 38px); }
+.account-sign-in { display: grid; justify-items: center; gap: 20px; }
+.account-sign-in p { margin: 0; color: var(--muted); font-size: 17px; }
+.google-sign-in { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid #747775; border-radius: 10px; background: #fff; color: #1f1f1f; font: inherit; text-align: start; }
 .google-sign-in img { display: block; max-width: 100%; height: auto; }
 .google-sign-in:hover:enabled { filter: brightness(.94); }
 .account-content .account-error { margin-top: 12px; color: #9b303d; }
